@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ResQ AI – Smart Disaster Response & Relief Platform</title>
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- FontAwesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Leaflet.js CSS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="" />
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <!-- Top Alert Notification Ticker -->
+    <div class="alert-ticker">
+        <div class="ticker-label"><i class="fa-solid fa-triangle-exclamation animate-pulse"></i> CRITICAL ALERTS</div>
+        <div class="ticker-content">
+            <span class="ticker-item"><strong class="badge-danger">RED WARNING</strong> Category 4 Cyclone nearing coastal region. Evacuate to safe zone shelters.</span>
+            <span class="ticker-item"><strong class="badge-warning">FLOOD ALERT</strong> River water level crossing danger mark in Zone-B.</span>
+            <span class="ticker-item"><strong class="badge-info">RESOURCE UPDATE</strong> Relief supplies dispatched to Sector-5 Central Camp.</span>
+        </div>
+    </div>
+
+    <!-- Header Navigation -->
+    <header class="app-header">
+        <div class="header-logo">
+            <div class="logo-icon"><i class="fa-solid fa-kit-medical"></i></div>
+            <div class="logo-text">
+                <h1>ResQ <span>AI</span></h1>
+                <p>Disaster Response & Relief</p>
+            </div>
+        </div>
+        
+        <div class="header-controls">
+            <!-- View Toggle (Visible only for Admins/Responders) -->
+            <div id="header-view-switch" class="view-switch hidden">
+                <button id="btn-citizen" class="switch-btn active" onclick="switchView('citizen')">
+                    <i class="fa-solid fa-users"></i> Citizen Portal
+                </button>
+                <button id="btn-admin" class="switch-btn" onclick="switchView('admin')">
+                    <i class="fa-solid fa-shield-halved"></i> Command Center
+                </button>
+            </div>
+
+            <!-- Network Offline Toggle Button -->
+            <button id="network-toggle" class="network-btn online" onclick="toggleNetwork()">
+                <i class="fa-solid fa-wifi"></i> <span>Online</span>
+            </button>
+
+            <!-- User Profile Widget -->
+            <div id="user-profile-widget" class="user-profile-widget hidden">
+                <div class="user-info-badge">
+                    <i class="fa-solid fa-circle-user"></i>
+                    <div class="user-details">
+                        <span id="header-username">John Doe</span>
+                        <span id="header-userrole" class="badge-role">Citizen</span>
+                    </div>
+                </div>
+                <button class="logout-btn" onclick="handleLogout()" title="Log Out"><i class="fa-solid fa-power-off"></i></button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Floating Sync Banner (hidden by default) -->
+    <div id="sync-banner" class="sync-banner-overlay hidden">
+        <div class="sync-content">
+            <i class="fa-solid fa-rotate animate-spin"></i>
+            <div class="sync-text">
+                <h3>Synchronizing Local Data...</h3>
+                <p>Sending queued SOS and reports back to central servers.</p>
+            </div>
+            <div class="sync-progress-bar"><div id="sync-progress"></div></div>
+        </div>
+    </div>
+
+    <!-- Offline Notification Toast -->
+    <div id="offline-toast" class="offline-toast hidden">
+        <i class="fa-solid fa-cloud-arrow-down"></i>
+        <span>Offline Mode Enabled. Data will be saved locally.</span>
+    </div>
+
+    <!-- Main Container -->
+    <main class="app-main">
+        
+        <!-- ================= CITIZEN PORTAL ================= -->
+        <section id="view-citizen" class="portal-section active-view">
+            <div class="grid-layout">
+                
+                <!-- Left Column: Actions -->
+                <div class="column-left flex-col gap-lg">
+                    
+                    <!-- SOS Button Card -->
+                    <div class="glass-card sos-card">
+                        <div class="card-header">
+                            <h2>Emergency SOS Trigger</h2>
+                            <span class="pulse-indicator red-glow"></span>
+                        </div>
+                        <p class="card-desc">Press and hold or tap to alert rescue dispatch instantly. Shares live coordinates & starts emergency audio beacons.</p>
+                        
+                        <div class="sos-action-wrapper">
+                            <button id="sos-btn" class="sos-btn-trigger" onmousedown="startSOSCountdown()" onmouseup="cancelSOSCountdown()" onmouseleave="cancelSOSCountdown()" ontouchstart="startSOSCountdown()" ontouchend="cancelSOSCountdown()">
+                                <div class="sos-btn-inner">
+                                    <span class="sos-text">SOS</span>
+                                    <span id="sos-timer" class="sos-timer hidden">3</span>
+                                </div>
+                                <div class="sos-ring"></div>
+                                <div class="sos-ring-2"></div>
+                            </button>
+                        </div>
+                        
+                        <div id="sos-status-panel" class="sos-status-panel hidden">
+                            <div class="status-row">
+                                <span class="label">Status:</span>
+                                <span id="sos-status-val" class="value text-danger"><i class="fa-solid fa-circle-exclamation"></i> Dispatched</span>
+                            </div>
+                            <div class="status-row">
+                                <span class="label">Coordinates:</span>
+                                <span id="sos-coords-val" class="value font-mono">Searching GPS...</span>
+                            </div>
+                            <button class="btn btn-secondary btn-sm" onclick="cancelSOSRequest()">Cancel SOS Request</button>
+                        </div>
+                    </div>
+
+                    <!-- AI Damage Assessment Upload -->
+                    <div class="glass-card upload-card">
+                        <div class="card-header">
+                            <h2>AI Damage Assessment</h2>
+                            <i class="fa-solid fa-microchip ai-glow"></i>
+                        </div>
+                        <p class="card-desc">Upload photos of structural damage, flooding, or blockages. AI automatically assesses structural severity.</p>
+                        
+                        <!-- Drag Drop Area -->
+                        <div id="drop-zone" class="drop-zone" onclick="triggerFileInput()" ondragover="handleDragOver(event)" ondragleave="handleDragLeave(event)" ondrop="handleDrop(event)">
+                            <input type="file" id="file-input" class="hidden" accept="image/*,video/*" onchange="handleFileSelect(event)">
+                            <div class="drop-zone-content">
+                                <i class="fa-solid fa-cloud-arrow-up drop-icon"></i>
+                                <p class="drop-text-primary">Drag & drop photo here or <span>browse</span></p>
+                                <p class="drop-text-secondary">Supports JPG, PNG, MP4 up to 50MB</p>
+                            </div>
+                        </div>
+
+                        <!-- Analysis Panel (hidden by default) -->
+                        <div id="analysis-panel" class="analysis-panel hidden">
+                            <div class="scanner-container">
+                                <img id="uploaded-preview" src="" alt="Damage Preview">
+                                <div class="scanner-beam"></div>
+                            </div>
+                            <div class="analysis-status">
+                                <div id="analysis-loader" class="loader-row">
+                                    <i class="fa-solid fa-spinner animate-spin"></i>
+                                    <span>AI analyzing disaster elements...</span>
+                                </div>
+                                <div id="analysis-results" class="analysis-results-box hidden">
+                                    <div class="result-header">
+                                        <h3>AI Report: <span id="ai-severity-badge" class="badge">High Severity</span></h3>
+                                    </div>
+                                    <div class="result-body">
+                                        <p><strong>Disaster Class:</strong> <span id="ai-disaster-type">Flooding / Water Ingress</span></p>
+                                        <p><strong>Confidence:</strong> <span id="ai-confidence">94.8%</span></p>
+                                        <p><strong>Assessment:</strong> <span id="ai-assessment-text">Significant ground floor inundation detected. High risk of structural collapse and electrical hazards. Immediate evacuation is recommended.</span></p>
+                                    </div>
+                                    <button class="btn btn-primary btn-sm" onclick="reportAIAssessmentToRescue()">Submit Report to Rescuers</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- AI Chatbot Assistance -->
+                    <div class="glass-card chatbot-card">
+                        <div class="card-header">
+                            <h2>ResQ AI Assistant</h2>
+                            <div class="chatbot-languages">
+                                <select id="chatbot-lang" onchange="changeChatbotLanguage()">
+                                    <option value="en">English 🇬🇧</option>
+                                    <option value="es">Español 🇪🇸</option>
+                                    <option value="hi">हिन्दी 🇮🇳</option>
+                                    <option value="fr">Français 🇫🇷</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="chat-container">
+                            <div id="chat-messages" class="chat-messages">
+                                <div class="message assistant">
+                                    <div class="message-bubble">
+                                        Hello, I am ResQ AI. I can guide you through first-aid, help find shelters, or explain safety guidelines. What is your emergency?
+                                    </div>
+                                </div>
+                            </div>
+                            
+                            <!-- Quick Help Chips -->
+                            <div class="quick-chips">
+                                <button class="chip" onclick="sendQuickMessage('First Aid for Burns')">Burns First Aid</button>
+                                <button class="chip" onclick="sendQuickMessage('Flood Safety Protocol')">Flood Safety</button>
+                                <button class="chip" onclick="sendQuickMessage('Where is the nearest shelter?')">Nearest Shelter</button>
+                            </div>
+
+                            <div class="chat-input-row">
+                                <input type="text" id="chat-input" placeholder="Ask for safety advice..." onkeydown="handleChatKeyDown(event)">
+                                <button class="btn-send" onclick="sendChatMessage()"><i class="fa-solid fa-paper-plane"></i></button>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+                <!-- Right Column: Interactive Map & Volunteers -->
+                <div class="column-right flex-col gap-lg">
+                    
+                    <!-- Map Card -->
+                    <div class="glass-card map-card flex-col flex-grow">
+                        <div class="card-header map-header">
+                            <h2>Live Evacuation & Response Map</h2>
+                            <div class="map-legend-toggles">
+                                <label><input type="checkbox" id="layer-victims" checked onchange="toggleMapLayer('victims')"><span class="legend-color victim"></span> Victims</label>
+                                <label><input type="checkbox" id="layer-shelters" checked onchange="toggleMapLayer('shelters')"><span class="legend-color shelter"></span> Shelters</label>
+                                <label><input type="checkbox" id="layer-teams" checked onchange="toggleMapLayer('teams')"><span class="legend-color team"></span> Teams</label>
+                            </div>
+                        </div>
+
+                        <!-- Leaflet Map Container -->
+                        <div id="map"></div>
+
+                        <div class="map-controls">
+                            <button class="btn btn-secondary btn-sm" onclick="findEvacuationRoute()"><i class="fa-solid fa-route"></i> Calculate Safe Route to Nearest Shelter</button>
+                            <button class="btn btn-accent btn-sm" onclick="resetMapPosition()"><i class="fa-solid fa-crosshairs"></i> Center on Me</button>
+                        </div>
+                    </div>
+
+                    <!-- Volunteer Portal -->
+                    <div class="glass-card volunteer-card">
+                        <div class="card-header">
+                            <h2>Volunteer Command</h2>
+                            <i class="fa-solid fa-hands-holding-child badge-green"></i>
+                        </div>
+                        <p class="card-desc">Register as a field volunteer to deliver emergency meals, medical aid, or join rescue teams.</p>
+                        
+                        <div id="volunteer-registration" class="volunteer-form-wrapper">
+                            <form id="volunteer-form" onsubmit="registerVolunteer(event)">
+                                <div class="form-row-2">
+                                    <div class="form-group">
+                                        <label for="vol-name">Full Name</label>
+                                        <input type="text" id="vol-name" placeholder="John Doe" required>
+                                    </div>
+                                    <div class="form-group">
+                                        <label for="vol-specialty">Specialty / Skill</label>
+                                        <select id="vol-specialty" required>
+                                            <option value="First Aid & Medical">First Aid & Medical</option>
+                                            <option value="Search & Rescue">Search & Rescue</option>
+                                            <option value="Logistics & Delivery">Logistics & Delivery</option>
+                                            <option value="Crisis Counseling">Crisis Counseling</option>
+                                        </select>
+                                    </div>
+                                </div>
+                                <button type="submit" class="btn btn-success btn-block">Register as Active Volunteer</button>
+                            </form>
+                        </div>
+
+                        <div id="volunteer-dashboard" class="volunteer-dashboard hidden">
+                            <div class="vol-profile-summary">
+                                <div>
+                                    <h4>Welcome, <span id="active-vol-name">Volunteer</span></h4>
+                                    <p class="status-txt">Specialty: <strong id="active-vol-spec">Logistics</strong></p>
+                                </div>
+                                <button class="btn btn-danger btn-xs" onclick="unregisterVolunteer()">Unregister</button>
+                            </div>
+                            <div class="vol-tasks-section">
+                                <h5>Assigned Tasks</h5>
+                                <div id="vol-task-list" class="vol-task-list">
+                                    <p class="no-tasks">No emergency tasks assigned yet. Stay on standby.</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+        </section>
+
+        <!-- ================= COMMAND CENTER (ADMIN) ================= -->
+        <section id="view-admin" class="portal-section">
+            
+            <!-- Statistics Grid -->
+            <div class="admin-stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon bg-danger-glow"><i class="fa-solid fa-bell"></i></div>
+                    <div class="stat-info">
+                        <h3>Active SOS Alerts</h3>
+                        <p id="stat-active-sos" class="stat-num">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon bg-warning-glow"><i class="fa-solid fa-person-shelter"></i></div>
+                    <div class="stat-info">
+                        <h3>Shelters Capacity</h3>
+                        <p class="stat-num">84% <span class="stat-sub">(142 Free)</span></p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon bg-success-glow"><i class="fa-solid fa-truck-medical"></i></div>
+                    <div class="stat-info">
+                        <h3>Rescuers Available</h3>
+                        <p id="stat-active-rescuers" class="stat-num">12 Teams</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon bg-info-glow"><i class="fa-solid fa-users-viewfinder"></i></div>
+                    <div class="stat-info">
+                        <h3>Registered Volunteers</h3>
+                        <p id="stat-active-vols" class="stat-num">4</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid-layout mt-lg">
+                <!-- Left: Rescue Prioritizer Queue -->
+                <div class="column-left flex-col gap-lg flex-2">
+                    <div class="glass-card flex-grow">
+                        <div class="card-header admin-queue-header">
+                            <h2>AI-Prioritized Rescue Queue</h2>
+                            <span class="badge badge-pulse-red"><i class="fa-solid fa-circle-nodes"></i> Real-time Evaluation</span>
+                        </div>
+                        <p class="card-desc">Rescues prioritized dynamically by ResQ AI based on water rise level, user age, medical conditions, and damage severity.</p>
+                        
+                        <div class="table-responsive">
+                            <table class="rescue-table">
+                                <thead>
+                                    <tr>
+                                        <th>Location / Name</th>
+                                        <th>Details / Severity</th>
+                                        <th>AI Priority Score</th>
+                                        <th>Status</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="rescue-queue-body">
+                                    <!-- Populated dynamically via JS -->
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Relief Inventory and Volunteers -->
+                <div class="column-right flex-col gap-lg">
+                    <!-- Inventory Management -->
+                    <div class="glass-card">
+                        <div class="card-header">
+                            <h2>Relief Inventory Levels</h2>
+                            <button class="btn btn-outline btn-xs" onclick="restockInventory()"><i class="fa-solid fa-box-open"></i> Restock All</button>
+                        </div>
+                        <div class="inventory-levels mt-md">
+                            <div class="inv-item">
+                                <div class="inv-label"><span>Emergency Rations</span> <span id="inv-rations-val">650 / 1000 Packages</span></div>
+                                <div class="progress-bar"><div id="inv-rations-bar" class="progress-fill bg-success" style="width: 65%;"></div></div>
+                            </div>
+                            <div class="inv-item">
+                                <div class="inv-label"><span>Medical Packs</span> <span id="inv-med-val">120 / 500 Kits</span></div>
+                                <div class="progress-bar"><div id="inv-med-bar" class="progress-fill bg-warning" style="width: 24%;"></div></div>
+                            </div>
+                            <div class="inv-item">
+                                <div class="inv-label"><span>Drinking Water</span> <span id="inv-water-val">900 / 1500 Liters</span></div>
+                                <div class="progress-bar"><div id="inv-water-bar" class="progress-fill bg-success" style="width: 60%;"></div></div>
+                            </div>
+                            <div class="inv-item">
+                                <div class="inv-label"><span>Tents & Blankets</span> <span id="inv-tents-val">80 / 400 Units</span></div>
+                                <div class="progress-bar"><div id="inv-tents-bar" class="progress-fill bg-danger" style="width: 20%;"></div></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Volunteer Tracker -->
+                    <div class="glass-card">
+                        <div class="card-header">
+                            <h2>Volunteer Dispatch Center</h2>
+                        </div>
+                        <p class="card-desc">Track active volunteers and assign them tasks directly from the main relief registry.</p>
+                        <div class="volunteer-tracker-list" id="admin-volunteer-list">
+                            <!-- Populated dynamically via JS -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- ================= AUTHENTICATION OVERLAY ================= -->
+    <div id="auth-overlay" class="auth-overlay">
+        <div class="auth-container">
+            <div class="auth-logo animate-pulse">
+                <i class="fa-solid fa-kit-medical logo-icon"></i>
+                <h2>ResQ <span>AI</span></h2>
+                <p>Smart Disaster Response & Relief</p>
+            </div>
+            
+            <div class="auth-card glass-card">
+                <div class="auth-tabs">
+                    <button id="tab-login" class="auth-tab active" onclick="switchAuthTab('login')">Sign In</button>
+                    <button id="tab-register" class="auth-tab" onclick="switchAuthTab('register')">Create Account</button>
+                </div>
+                
+                <!-- Login Form -->
+                <form id="login-form" onsubmit="handleLoginSubmit(event)" class="auth-form">
+                    <div class="form-group">
+                        <label for="login-email">Email Address</label>
+                        <input type="email" id="login-email" placeholder="citizen@resq.org" required autocomplete="email">
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Password</label>
+                        <input type="password" id="login-password" placeholder="••••••••" required autocomplete="current-password">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block mt-md">Sign In</button>
+                    
+                    <div class="demo-logins mt-lg">
+                        <p class="demo-title">Quick Demo Logins:</p>
+                        <div class="demo-buttons">
+                            <button type="button" class="btn btn-secondary btn-xs" onclick="useDemoLogin('citizen')">Citizen View</button>
+                            <button type="button" class="btn btn-secondary btn-xs" onclick="useDemoLogin('admin')">Responder Command</button>
+                        </div>
+                    </div>
+                </form>
+                
+                <!-- Register Form -->
+                <form id="register-form" onsubmit="handleRegisterSubmit(event)" class="auth-form hidden">
+                    <div class="form-group">
+                        <label for="reg-name">Full Name</label>
+                        <input type="text" id="reg-name" placeholder="John Doe" required autocomplete="name">
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-email">Email Address</label>
+                        <input type="email" id="reg-email" placeholder="name@domain.com" required autocomplete="email">
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-password">Password</label>
+                        <input type="password" id="reg-password" placeholder="••••••••" required autocomplete="new-password">
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-role">Account Access Level</label>
+                        <select id="reg-role" onchange="toggleAdminKeyField(this.value)" required>
+                            <option value="citizen">Citizen (General Emergency Use)</option>
+                            <option value="admin">Rescue Command (Admin Access)</option>
+                        </select>
+                    </div>
+                    
+                    <!-- Hidden security key for admin registration simulation -->
+                    <div id="admin-key-group" class="form-group hidden">
+                        <label for="reg-admin-key" class="text-warning"><i class="fa-solid fa-key"></i> Emergency Responder Security Key</label>
+                        <input type="password" id="reg-admin-key" placeholder="Enter security key">
+                        <span class="field-hint">Use verification code <strong>ADMIN123</strong> to simulate access.</span>
+                    </div>
+                    
+                    <button type="submit" class="btn btn-success btn-block mt-md">Register & Sign In</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Leaflet JS -->
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <!-- Custom Application Code -->
+    <script src="app.js"></script>
+</body>
+</html>
